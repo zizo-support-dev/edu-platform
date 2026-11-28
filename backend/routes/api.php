@@ -16,6 +16,10 @@ use App\Http\Controllers\Api\Teacher\AssignmentController as TeacherAssignmentCo
 use App\Http\Controllers\Api\Teacher\DashboardController as TeacherDashboardController;
 use App\Http\Controllers\Api\Teacher\ExamController as TeacherExamController;
 use App\Http\Controllers\Api\Teacher\LiveSessionController as TeacherLiveSessionController;
+use App\Http\Controllers\Api\AccountController;
+use App\Http\Controllers\Api\Admin\ParentLinkController;
+use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\Parent\ChildrenController as ParentChildrenController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', fn () => response()->json(['status' => 'ok', 'time' => now()->toIso8601String()]));
@@ -28,7 +32,23 @@ Route::post('/_setup', [SetupController::class, 'migrate']);
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
 Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
 
+Route::post('/auth/forgot-password', [AccountController::class, 'forgot'])->middleware('throttle:5,1');
+Route::post('/auth/reset-password', [AccountController::class, 'reset'])->middleware('throttle:10,1');
+Route::post('/auth/verify-email', [AccountController::class, 'verify'])->middleware('throttle:10,1');
+
 Route::middleware('auth:sanctum')->group(function () {
+    Route::post('/auth/send-verification', [AccountController::class, 'sendVerification'])->middleware('throttle:3,1');
+
+    // ---------- notifications ----------
+    Route::get('/notifications', [NotificationController::class, 'index']);
+    Route::post('/notifications/read-all', [NotificationController::class, 'readAll']);
+    Route::post('/notifications/{notification}/read', [NotificationController::class, 'read']);
+
+    // ---------- parent ----------
+    Route::prefix('parent')->middleware('role:parent')->group(function () {
+        Route::get('/children', [ParentChildrenController::class, 'index']);
+        Route::get('/children/{student}', [ParentChildrenController::class, 'overview']);
+    });
     // ---------- account ----------
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
@@ -50,6 +70,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/users/{user}', [AdminUserController::class, 'update']);
         Route::delete('/users/{user}', [AdminUserController::class, 'destroy']);
         Route::post('/users/{user}/reset-password', [AdminUserController::class, 'resetPassword']);
+        Route::get('/parents/{parent}/children', [ParentLinkController::class, 'show']);
+        Route::post('/parents/{parent}/children', [ParentLinkController::class, 'sync']);
         Route::post('/users/{user}/toggle-active', [AdminUserController::class, 'toggleActive']);
 
         Route::get('/subjects', [AdminSubjectController::class, 'index']);

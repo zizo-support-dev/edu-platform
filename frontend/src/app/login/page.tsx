@@ -79,6 +79,7 @@ export default function LoginPage() {
           </button>
         </form>
 
+        <p className="small" style={{ textAlign: "center", marginTop: 10 }}><Link href="/forgot-password">نسيت كلمة المرور؟</Link></p>
         <p className="small muted" style={{ textAlign: "center", marginTop: 14, marginBottom: 14 }}>
           ما عندك حساب؟ <Link href="/signup" style={{ fontWeight: 700 }}>اعمل حساب طالب</Link>
         </p>

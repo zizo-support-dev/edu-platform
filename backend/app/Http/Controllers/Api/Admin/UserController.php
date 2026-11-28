@@ -19,7 +19,7 @@ class UserController extends ApiController
 
         // admins only see teachers/students; the system owner sees everyone
         if (! $actor->isSystem()) {
-            $query->whereIn('role', [Role::Teacher->value, Role::Student->value]);
+            $query->whereIn('role', [Role::Teacher->value, Role::Student->value, Role::Parent->value]);
         }
 
         if ($role = $request->query('role')) {

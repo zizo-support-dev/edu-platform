@@ -20,6 +20,16 @@ export default function ProfilePage() {
 
   if (!user) return null;
 
+  const sendVerify = async () => {
+    try {
+      const r = await api<null>("/auth/send-verification", { method: "POST" });
+      setNotice("تم الطلب، لو خدمة البريد شغالة هيوصلك رابط التأكيد");
+      void r;
+    } catch (e) {
+      setError(apiMessage(e));
+    }
+  };
+
   const saveProfile = async () => {
     setBusy(true);
     setError("");
@@ -55,6 +65,11 @@ export default function ProfilePage() {
   return (
     <>
       {error ? <Alert type="error">{error}</Alert> : null}
+      {user.email_verified === false ? (
+        <Alert type="info">
+          بريدك الإلكتروني لسه مش مؤكد. <button className="btn btn-ghost btn-sm" onClick={sendVerify} type="button">إرسال رابط التأكيد</button>
+        </Alert>
+      ) : null}
       {notice ? <Alert type="success">{notice}</Alert> : null}
 
       <div className="grid grid-2">

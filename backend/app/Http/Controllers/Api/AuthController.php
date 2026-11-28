@@ -64,6 +64,7 @@ class AuthController extends ApiController
         ]);
 
         if (! $autoApprove) {
+            \App\Support\Notifier::send(\App\Support\Notifier::admins(), 'registration', 'طلب تسجيل جديد', "{$user->name} ({$user->email}) محتاج موافقة", '/admin/users');
             return $this->ok([
                 'pending_approval' => true,
                 'user' => $user->toApi(),

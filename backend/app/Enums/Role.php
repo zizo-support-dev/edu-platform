@@ -8,6 +8,7 @@ enum Role: string
     case Admin = 'admin';
     case Teacher = 'teacher';
     case Student = 'student';
+    case Parent = 'parent';
 
     public function label(): string
     {
@@ -16,6 +17,7 @@ enum Role: string
             self::Admin => 'أدمن',
             self::Teacher => 'معلم',
             self::Student => 'طالب',
+            self::Parent => 'ولي أمر',
         };
     }
 
@@ -24,7 +26,7 @@ enum Role: string
     {
         return match ($actor) {
             self::System => true,
-            self::Admin => in_array($this, [self::Teacher, self::Student], true),
+            self::Admin => in_array($this, [self::Teacher, self::Student, self::Parent], true),
             default => false,
         };
     }

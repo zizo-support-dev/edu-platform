@@ -43,6 +43,7 @@ export function initials(name: string): string {
 export function roleHome(role: string): string {
   if (role === "student") return "/student";
   if (role === "teacher") return "/teacher";
+  if (role === "parent") return "/parent";
   return "/admin";
 }
 

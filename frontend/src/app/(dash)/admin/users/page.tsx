@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, apiMessage } from "@/lib/api";
 import type { Role, User } from "@/lib/types";
+import { ParentLinkModal } from "@/components/ParentLinkModal";
 import { Alert, Badge, Card, Empty, Field, Loader, Modal } from "@/components/ui";
 
 type ListPayload = {
@@ -15,6 +16,7 @@ const ROLE_LABEL: Record<string, string> = {
   admin: "أدمن",
   teacher: "معلم",
   student: "طالب",
+  parent: "ولي أمر",
 };
 
 export default function UsersPage() {
@@ -23,6 +25,7 @@ export default function UsersPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [role, setRole] = useState("");
+  const [linkParent, setLinkParent] = useState<User | null>(null);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [modalOpen, setModalOpen] = useState(false);
@@ -145,6 +148,7 @@ export default function UsersPage() {
             <option value="">كل الأدوار</option>
             <option value="teacher">المعلمون</option>
             <option value="student">الطلاب</option>
+            <option value="parent">أولياء الأمور</option>
             <option value="admin">الأدمنز</option>
             <option value="system">مدير النظام</option>
           </select>
@@ -189,6 +193,7 @@ export default function UsersPage() {
                     <td>{u.is_active ? <Badge tone="success">نشط</Badge> : <Badge tone="danger">موقوف</Badge>}</td>
                     <td>
                       <div className="row" style={{ gap: 6, justifyContent: "flex-end" }}>
+                        {u.role === "parent" ? <button className="btn btn-ghost btn-sm" onClick={() => setLinkParent(u)}>الأبناء</button> : null}
                         <button className="btn btn-ghost btn-sm" onClick={() => openEdit(u)}>تعديل</button>
                         <button className="btn btn-ghost btn-sm" onClick={() => setPwTarget(u)}>كلمة المرور</button>
                         <button className="btn btn-ghost btn-sm" onClick={() => toggle(u)}>{u.is_active ? "إيقاف" : "تفعيل"}</button>
@@ -236,6 +241,7 @@ export default function UsersPage() {
         <Field label="الدور">
           <select className="select" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role })}>
             <option value="student">طالب</option>
+            <option value="parent">ولي أمر</option>
             <option value="teacher">معلم</option>
             <option value="admin">أدمن</option>
             <option value="system">مدير النظام</option>
@@ -265,6 +271,7 @@ export default function UsersPage() {
           <input className="input" dir="ltr" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
         </Field>
       </Modal>
+      <ParentLinkModal parent={linkParent} onClose={() => setLinkParent(null)} />
     </>
   );
 }

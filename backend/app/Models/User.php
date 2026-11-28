@@ -34,6 +34,19 @@ class User extends Authenticatable
     public function isAdmin(): bool { return in_array($this->role, [Role::System, Role::Admin], true); }
     public function isTeacher(): bool { return $this->role === Role::Teacher; }
     public function isStudent(): bool { return $this->role === Role::Student; }
+    public function isParent(): bool { return $this->role === Role::Parent; }
+
+    public function children(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'parent_student', 'parent_id', 'student_id')->withPivot('relation')->withTimestamps();
+    }
+
+    public function parents(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'parent_student', 'student_id', 'parent_id')->withTimestamps();
+    }
+
+    public function appNotifications(): HasMany { return $this->hasMany(AppNotification::class); }
 
     public function taughtSubjects(): BelongsToMany
     {
@@ -57,6 +70,7 @@ class User extends Authenticatable
             'admin' => ['users.manage', 'subjects.manage', 'reports.view'],
             'teacher' => ['teacher.tools', 'grading.manage'],
             'student' => ['student.tools'],
+            'parent' => ['parent.tools'],
         ];
 
         return $map[$this->role->value] ?? [];
@@ -74,6 +88,7 @@ class User extends Authenticatable
             'bio' => $this->bio,
             'avatar_url' => $this->avatar_path ? \App\Support\Media::url($this->avatar_path) : null,
             'is_active' => $this->is_active,
+            'email_verified' => $this->email_verified_at !== null,
             'permissions' => $this->permissions(),
             'created_at' => $this->created_at?->toIso8601String(),
         ];

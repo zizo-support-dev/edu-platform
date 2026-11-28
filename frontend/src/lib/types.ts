@@ -1,4 +1,4 @@
-export type Role = "system" | "admin" | "teacher" | "student";
+export type Role = "system" | "admin" | "teacher" | "student" | "parent";
 
 export interface User {
   id: number;
@@ -10,6 +10,7 @@ export interface User {
   bio: string | null;
   avatar_url: string | null;
   is_active: boolean;
+  email_verified?: boolean;
   permissions: string[];
   created_at: string | null;
   subjects_count?: number;
