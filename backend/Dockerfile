@@ -13,6 +13,7 @@ COPY . .
 
 RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader \
     && cp .env.example .env \
+    && touch database/database.sqlite \
     && php artisan key:generate --force \
     && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
     && chmod -R 777 storage bootstrap/cache
