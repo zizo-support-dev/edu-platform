@@ -33,11 +33,11 @@ class AssignmentController extends ApiController
                 'color' => $a->subject?->color,
                 'due_at' => $a->due_at?->toIso8601String(),
                 'max_score' => (float) $a->max_score,
-                'attachment_url' => $a->attachment_path ? asset('storage/'.$a->attachment_path) : null,
+                'attachment_url' => $a->attachment_path ? \App\Support\Media::url($a->attachment_path) : null,
                 'submission' => $sub ? [
                     'id' => $sub->id,
                     'content' => $sub->content,
-                    'file_url' => $sub->file_path ? asset('storage/'.$sub->file_path) : null,
+                    'file_url' => $sub->file_path ? \App\Support\Media::url($sub->file_path) : null,
                     'submitted_at' => $sub->submitted_at?->toIso8601String(),
                     'score' => $sub->score !== null ? (float) $sub->score : null,
                     'feedback' => $sub->feedback,
@@ -83,7 +83,7 @@ class AssignmentController extends ApiController
         ];
 
         if ($request->hasFile('file')) {
-            $payload['file_path'] = $request->file('file')->store('submissions', 'public');
+            $payload['file_path'] = \App\Support\Media::store($request->file('file'), 'submissions');
         }
 
         $submission = Submission::updateOrCreate(

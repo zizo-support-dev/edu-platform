@@ -48,7 +48,7 @@ class AssignmentController extends ApiController
         }
 
         if ($request->hasFile('attachment')) {
-            $data['attachment_path'] = $request->file('attachment')->store('assignments', 'public');
+            $data['attachment_path'] = \App\Support\Media::store($request->file('attachment'), 'assignments');
         }
         unset($data['attachment']);
 
@@ -78,7 +78,7 @@ class AssignmentController extends ApiController
         ]);
 
         if ($request->hasFile('attachment')) {
-            $data['attachment_path'] = $request->file('attachment')->store('assignments', 'public');
+            $data['attachment_path'] = \App\Support\Media::store($request->file('attachment'), 'assignments');
         }
         unset($data['attachment']);
 
@@ -120,7 +120,7 @@ class AssignmentController extends ApiController
                     'submission_id' => $sub?->id,
                     'submitted_at' => $sub?->submitted_at?->toIso8601String(),
                     'content' => $sub?->content,
-                    'file_url' => $sub?->file_path ? asset('storage/'.$sub->file_path) : null,
+                    'file_url' => $sub?->file_path ? \App\Support\Media::url($sub->file_path) : null,
                     'score' => $sub?->score !== null ? (float) $sub->score : null,
                     'feedback' => $sub?->feedback,
                     'is_late' => $sub?->isLate() ?? false,
@@ -173,7 +173,7 @@ class AssignmentController extends ApiController
             'due_at' => $a->due_at?->toIso8601String(),
             'max_score' => (float) $a->max_score,
             'is_published' => $a->is_published,
-            'attachment_url' => $a->attachment_path ? asset('storage/'.$a->attachment_path) : null,
+            'attachment_url' => $a->attachment_path ? \App\Support\Media::url($a->attachment_path) : null,
             'submissions_count' => $a->submissions_count ?? $a->submissions()->count(),
             'graded_count' => $a->graded_count ?? $a->submissions()->whereNotNull('graded_at')->count(),
             'created_at' => $a->created_at?->toIso8601String(),

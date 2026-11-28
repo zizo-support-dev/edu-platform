@@ -72,7 +72,7 @@ class User extends Authenticatable
             'role_label' => $this->role->label(),
             'phone' => $this->phone,
             'bio' => $this->bio,
-            'avatar_url' => $this->avatar_path ? asset('storage/'.$this->avatar_path) : null,
+            'avatar_url' => $this->avatar_path ? \App\Support\Media::url($this->avatar_path) : null,
             'is_active' => $this->is_active,
             'permissions' => $this->permissions(),
             'created_at' => $this->created_at?->toIso8601String(),
