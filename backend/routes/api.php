@@ -1,0 +1,101 @@
+<?php
+
+use App\Http\Controllers\Api\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Api\Admin\SubjectController as AdminSubjectController;
+use App\Http\Controllers\Api\Admin\UserController as AdminUserController;
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\Shared\AnnouncementController;
+use App\Http\Controllers\Api\Shared\SubjectController as SharedSubjectController;
+use App\Http\Controllers\Api\Student\AssignmentController as StudentAssignmentController;
+use App\Http\Controllers\Api\Student\DashboardController as StudentDashboardController;
+use App\Http\Controllers\Api\Student\ExamController as StudentExamController;
+use App\Http\Controllers\Api\Student\GradeController as StudentGradeController;
+use App\Http\Controllers\Api\Student\LiveSessionController as StudentLiveSessionController;
+use App\Http\Controllers\Api\Teacher\AssignmentController as TeacherAssignmentController;
+use App\Http\Controllers\Api\Teacher\DashboardController as TeacherDashboardController;
+use App\Http\Controllers\Api\Teacher\ExamController as TeacherExamController;
+use App\Http\Controllers\Api\Teacher\LiveSessionController as TeacherLiveSessionController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/health', fn () => response()->json(['status' => 'ok', 'time' => now()->toIso8601String()]));
+
+Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+
+Route::middleware('auth:sanctum')->group(function () {
+    // ---------- account ----------
+    Route::get('/auth/me', [AuthController::class, 'me']);
+    Route::post('/auth/logout', [AuthController::class, 'logout']);
+    Route::post('/auth/password', [AuthController::class, 'changePassword']);
+    Route::put('/auth/profile', [AuthController::class, 'updateProfile']);
+
+    // ---------- shared ----------
+    Route::get('/subjects', [SharedSubjectController::class, 'index']);
+    Route::get('/announcements', [AnnouncementController::class, 'index']);
+    Route::post('/announcements', [AnnouncementController::class, 'store'])->middleware('role:system,admin,teacher');
+    Route::delete('/announcements/{announcement}', [AnnouncementController::class, 'destroy']);
+
+    // ---------- admin / system ----------
+    Route::prefix('admin')->middleware('role:system,admin')->group(function () {
+        Route::get('/dashboard', [AdminDashboardController::class, 'index']);
+
+        Route::get('/users', [AdminUserController::class, 'index']);
+        Route::post('/users', [AdminUserController::class, 'store']);
+        Route::put('/users/{user}', [AdminUserController::class, 'update']);
+        Route::delete('/users/{user}', [AdminUserController::class, 'destroy']);
+        Route::post('/users/{user}/reset-password', [AdminUserController::class, 'resetPassword']);
+        Route::post('/users/{user}/toggle-active', [AdminUserController::class, 'toggleActive']);
+
+        Route::get('/subjects', [AdminSubjectController::class, 'index']);
+        Route::post('/subjects', [AdminSubjectController::class, 'store']);
+        Route::get('/subjects/{subject}', [AdminSubjectController::class, 'show']);
+        Route::put('/subjects/{subject}', [AdminSubjectController::class, 'update']);
+        Route::delete('/subjects/{subject}', [AdminSubjectController::class, 'destroy']);
+        Route::post('/subjects/{subject}/teachers', [AdminSubjectController::class, 'syncTeachers']);
+        Route::post('/subjects/{subject}/students', [AdminSubjectController::class, 'syncStudents']);
+    });
+
+    // ---------- teacher ----------
+    Route::prefix('teacher')->middleware('role:teacher')->group(function () {
+        Route::get('/dashboard', [TeacherDashboardController::class, 'index']);
+
+        Route::get('/assignments', [TeacherAssignmentController::class, 'index']);
+        Route::post('/assignments', [TeacherAssignmentController::class, 'store']);
+        Route::put('/assignments/{assignment}', [TeacherAssignmentController::class, 'update']);
+        Route::delete('/assignments/{assignment}', [TeacherAssignmentController::class, 'destroy']);
+        Route::get('/assignments/{assignment}/submissions', [TeacherAssignmentController::class, 'submissions']);
+        Route::post('/submissions/{submission}/grade', [TeacherAssignmentController::class, 'grade']);
+
+        Route::get('/exams', [TeacherExamController::class, 'index']);
+        Route::post('/exams', [TeacherExamController::class, 'store']);
+        Route::get('/exams/{exam}', [TeacherExamController::class, 'show']);
+        Route::put('/exams/{exam}', [TeacherExamController::class, 'update']);
+        Route::delete('/exams/{exam}', [TeacherExamController::class, 'destroy']);
+        Route::post('/exams/{exam}/questions', [TeacherExamController::class, 'storeQuestion']);
+        Route::put('/questions/{question}', [TeacherExamController::class, 'updateQuestion']);
+        Route::delete('/questions/{question}', [TeacherExamController::class, 'destroyQuestion']);
+        Route::get('/exams/{exam}/results', [TeacherExamController::class, 'results']);
+
+        Route::get('/live-sessions', [TeacherLiveSessionController::class, 'index']);
+        Route::post('/live-sessions', [TeacherLiveSessionController::class, 'store']);
+        Route::put('/live-sessions/{liveSession}', [TeacherLiveSessionController::class, 'update']);
+        Route::delete('/live-sessions/{liveSession}', [TeacherLiveSessionController::class, 'destroy']);
+    });
+
+    // ---------- student ----------
+    Route::prefix('student')->middleware('role:student')->group(function () {
+        Route::get('/dashboard', [StudentDashboardController::class, 'index']);
+
+        Route::get('/assignments', [StudentAssignmentController::class, 'index']);
+        Route::post('/assignments/{assignment}/submit', [StudentAssignmentController::class, 'submit']);
+
+        Route::get('/exams', [StudentExamController::class, 'index']);
+        Route::post('/exams/{exam}/start', [StudentExamController::class, 'start']);
+        Route::get('/attempts/{attempt}', [StudentExamController::class, 'showAttempt']);
+        Route::post('/attempts/{attempt}/answer', [StudentExamController::class, 'saveAnswer']);
+        Route::post('/attempts/{attempt}/submit', [StudentExamController::class, 'submit']);
+        Route::get('/attempts/{attempt}/result', [StudentExamController::class, 'result']);
+
+        Route::get('/grades', [StudentGradeController::class, 'index']);
+        Route::get('/live-sessions', [StudentLiveSessionController::class, 'index']);
+    });
+});
