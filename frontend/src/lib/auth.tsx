@@ -4,10 +4,25 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { api, getToken, setToken } from "./api";
 import type { User } from "./types";
 
+export type RegisterPayload = {
+  name: string;
+  email: string;
+  password: string;
+  password_confirmation: string;
+  phone?: string;
+};
+
+export type RegisterResult = {
+  user: User;
+  pending_approval: boolean;
+  token?: string;
+};
+
 type AuthState = {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<User>;
+  register: (payload: RegisterPayload) => Promise<RegisterResult>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   setUser: (user: User | null) => void;
@@ -50,6 +65,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return res.user;
   }, []);
 
+  const register = useCallback(async (payload: RegisterPayload) => {
+    const res = await api<RegisterResult>("/auth/register", {
+      method: "POST",
+      body: payload,
+    });
+    if (res.token) {
+      setToken(res.token);
+      setUser(res.user);
+    }
+    return res;
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await api("/auth/logout", { method: "POST" });
@@ -61,7 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refresh, setUser }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, refresh, setUser }}>
       {children}
     </AuthContext.Provider>
   );

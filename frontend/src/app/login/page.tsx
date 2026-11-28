@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
@@ -77,6 +78,10 @@ export default function LoginPage() {
             {busy ? "بندخل..." : "تسجيل الدخول"}
           </button>
         </form>
+
+        <p className="small muted" style={{ textAlign: "center", marginTop: 14, marginBottom: 14 }}>
+          ما عندك حساب؟ <Link href="/signup" style={{ fontWeight: 700 }}>اعمل حساب طالب</Link>
+        </p>
 
         <div className="demo-box">
           <div style={{ marginBottom: 6 }}>

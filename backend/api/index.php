@@ -7,27 +7,37 @@ define('LARAVEL_START', microtime(true));
 
 require __DIR__.'/../vendor/autoload.php';
 
-$app = require_once __DIR__.'/../bootstrap/app.php';
-
-// Vercel functions only allow writes under /tmp.
+// Vercel functions can only write under /tmp, so every runtime path lives there.
 $bsPath = '/tmp/bootstrap';
 $stPath = '/tmp/storage';
 @mkdir($bsPath.'/cache', 0777, true);
 foreach (['framework/views', 'framework/cache/data', 'framework/sessions', 'logs'] as $dir) {
     @mkdir($stPath.'/'.$dir, 0777, true);
 }
+
+// Pick the database before the framework boots, because config is read from env only once.
+// A real database (Postgres/MySQL) is used whenever DB_CONNECTION points at one; the
+// bundled SQLite file is just the zero-setup demo fallback and is not persistent on Vercel.
+$connection = getenv('DB_CONNECTION') ?: 'sqlite';
+if ($connection === 'sqlite') {
+    $dbPath = '/tmp/database.sqlite';
+    $seedDb = __DIR__.'/../database/database.sqlite';
+    if (! file_exists($dbPath) && is_file($seedDb)) {
+        copy($seedDb, $dbPath);
+    }
+    putenv('DB_DATABASE='.$dbPath);
+    $_ENV['DB_DATABASE'] = $dbPath;
+    $_SERVER['DB_DATABASE'] = $dbPath;
+}
+
+$app = require_once __DIR__.'/../bootstrap/app.php';
+
 $app->useBootstrapPath($bsPath);
 $app->useStoragePath($stPath);
 
 try {
     $kernel = $app->make(Kernel::class);
     $kernel->bootstrap();
-
-    $dbPath = '/tmp/database.sqlite';
-    if (!file_exists($dbPath)) {
-        // Seeded SQLite database shipped with the function; copy it to the writable /tmp.
-        copy(__DIR__.'/../database/database.sqlite', $dbPath);
-    }
 
     $request = Request::capture();
     $response = $kernel->handle($request);

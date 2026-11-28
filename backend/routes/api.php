@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\Admin\DashboardController as AdminDashboardControll
 use App\Http\Controllers\Api\Admin\SubjectController as AdminSubjectController;
 use App\Http\Controllers\Api\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\SetupController;
 use App\Http\Controllers\Api\Shared\AnnouncementController;
 use App\Http\Controllers\Api\Shared\SubjectController as SharedSubjectController;
 use App\Http\Controllers\Api\Student\AssignmentController as StudentAssignmentController;
@@ -19,7 +20,13 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/health', fn () => response()->json(['status' => 'ok', 'time' => now()->toIso8601String()]));
 
+// Maintenance for hosts without a shell: disabled unless SETUP_TOKEN is set.
+// GET  /v1/_setup  -> database status,  POST /v1/_setup -> run pending migrations (?seed=1, ?fresh=1)
+Route::get('/_setup', [SetupController::class, 'status']);
+Route::post('/_setup', [SetupController::class, 'migrate']);
+
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
 
 Route::middleware('auth:sanctum')->group(function () {
     // ---------- account ----------
