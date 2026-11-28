@@ -57,5 +57,6 @@ export function clock(seconds: number): string {
 export function questionTypeLabel(type: string): string {
   if (type === "mcq") return "اختيار من متعدد";
   if (type === "true_false") return "صح / خطأ";
+  if (type === "essay") return "مقالي";
   return "إجابة قصيرة";
 }

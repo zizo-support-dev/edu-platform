@@ -17,7 +17,7 @@ class GradeBook
             ->get();
 
         $attempts = ExamAttempt::where('student_id', $student->id)
-            ->where('status', 'submitted')
+            ->where('status', 'submitted')->where('pending_grading', false)
             ->with('exam:id,title,subject_id,pass_mark', 'exam.subject:id,name,icon,color')
             ->get();
 

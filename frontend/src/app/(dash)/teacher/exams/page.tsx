@@ -24,6 +24,8 @@ export default function TeacherExamsPage() {
     pass_mark: "50",
     is_published: false,
     shuffle_questions: false,
+    shuffle_options: false,
+    questions_per_attempt: "",
     show_answers: true,
   });
 
@@ -52,6 +54,8 @@ export default function TeacherExamsPage() {
       pass_mark: "50",
       is_published: false,
       shuffle_questions: false,
+      shuffle_options: false,
+      questions_per_attempt: "",
       show_answers: true,
     });
     setOpen(true);
@@ -73,6 +77,8 @@ export default function TeacherExamsPage() {
           pass_mark: Number(form.pass_mark),
           is_published: form.is_published,
           shuffle_questions: form.shuffle_questions,
+          shuffle_options: form.shuffle_options,
+          questions_per_attempt: form.questions_per_attempt ? Number(form.questions_per_attempt) : null,
           show_answers: form.show_answers,
         },
       });
@@ -203,14 +209,21 @@ export default function TeacherExamsPage() {
             <input className="input" type="number" min={0} max={100} value={form.pass_mark} onChange={(e) => setForm({ ...form, pass_mark: e.target.value })} />
           </Field>
         </div>
-        <div className="row" style={{ gap: 16 }}>
+        <Field label="عدد الأسئلة لكل طالب (اختياري)" hint="لو أقل من عدد أسئلة الامتحان كل طالب بياخد أسئلة عشوائية مختلفة">
+          <input className="input" type="number" min={1} value={form.questions_per_attempt} onChange={(e) => setForm({ ...form, questions_per_attempt: e.target.value })} />
+        </Field>
+        <div className="row" style={{ gap: 16, flexWrap: "wrap" }}>
           <label className="row" style={{ gap: 6 }}>
             <input type="checkbox" checked={form.is_published} onChange={(e) => setForm({ ...form, is_published: e.target.checked })} />
             <span>نشر للطلاب</span>
           </label>
           <label className="row" style={{ gap: 6 }}>
             <input type="checkbox" checked={form.shuffle_questions} onChange={(e) => setForm({ ...form, shuffle_questions: e.target.checked })} />
-            <span>ترتيب عشوائي</span>
+            <span>ترتيب الأسئلة عشوائي</span>
+          </label>
+          <label className="row" style={{ gap: 6 }}>
+            <input type="checkbox" checked={form.shuffle_options} onChange={(e) => setForm({ ...form, shuffle_options: e.target.checked })} />
+            <span>ترتيب الاختيارات عشوائي</span>
           </label>
           <label className="row" style={{ gap: 6 }}>
             <input type="checkbox" checked={form.show_answers} onChange={(e) => setForm({ ...form, show_answers: e.target.checked })} />

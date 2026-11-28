@@ -142,7 +142,7 @@ export default function ExamAttemptPage() {
             </div>
             <div className="stat">
               <span className="stat-label">النتيجة</span>
-              <span className="stat-value">{result.passed ? "ناجح ✅" : "راسب ❌"}</span>
+              <span className="stat-value">{result.pending_grading ? "قيد التصحيح ⏳" : result.passed ? "ناجح ✅" : "راسب ❌"}</span>
             </div>
             <div className="stat">
               <span className="stat-label">درجة النجاح</span>
@@ -166,11 +166,16 @@ export default function ExamAttemptPage() {
                       <div style={{ fontWeight: 600 }}>{d.question}</div>
                       <div className="small muted">{questionTypeLabel(d.type)} • {d.marks_awarded} من {d.marks}</div>
                       <div className="small" style={{ marginTop: 6 }}>
-                        إجابتك: <b style={{ color: d.is_correct ? "var(--success)" : "var(--danger)" }}>{d.answer ?? "—"}</b>
+                        إجابتك: <b style={{ color: d.type === "essay" ? undefined : d.is_correct ? "var(--success)" : "var(--danger)" }}>{d.answer ?? "—"}</b>
                       </div>
-                      {!d.is_correct ? <div className="small" style={{ color: "var(--success)" }}>الصحيح: {d.correct_answer}</div> : null}
+                      {d.type !== "essay" && !d.is_correct ? <div className="small" style={{ color: "var(--success)" }}>الصحيح: {d.correct_answer}</div> : null}
+                      {d.feedback ? <div className="small muted">ملاحظة المعلم: {d.feedback}</div> : null}
                     </div>
-                    <Badge tone={d.is_correct ? "success" : "danger"}>{d.is_correct ? "صح" : "غلط"}</Badge>
+                    {d.type === "essay" ? (
+                      <Badge tone={d.pending ? "warn" : "info"}>{d.pending ? "قيد التصحيح" : "مصحح"}</Badge>
+                    ) : (
+                      <Badge tone={d.is_correct ? "success" : "danger"}>{d.is_correct ? "صح" : "غلط"}</Badge>
+                    )}
                   </div>
                 </div>
               ))}
@@ -215,7 +220,15 @@ export default function ExamAttemptPage() {
               <div style={{ fontWeight: 600 }}>{q.question}</div>
               <div className="small muted" style={{ marginBottom: 8 }}>{questionTypeLabel(q.type)} • {q.marks} درجة</div>
 
-              {q.type === "short" ? (
+              {q.type === "essay" ? (
+                <textarea
+                  className="textarea"
+                  rows={6}
+                  value={answers[q.id] ?? ""}
+                  onChange={(e) => void choose(q.id, e.target.value)}
+                  placeholder="اكتب إجابتك بالتفصيل هنا"
+                />
+              ) : q.type === "short" ? (
                 <input
                   className="input"
                   value={answers[q.id] ?? ""}

@@ -46,6 +46,7 @@ class ExamController extends ApiController
                     'status' => $attempt->status,
                     'score' => $attempt->score !== null ? (float) $attempt->score : null,
                     'total_marks' => (float) $attempt->total_marks,
+                    'pending_grading' => (bool) $attempt->pending_grading,
                     'started_at' => $attempt->started_at?->toIso8601String(),
                     'submitted_at' => $attempt->submitted_at?->toIso8601String(),
                 ] : null,
@@ -70,14 +71,26 @@ class ExamController extends ApiController
             return $this->fail('الامتحان لا يحتوي على أسئلة بعد', 422);
         }
 
-        $attempt = ExamAttempt::firstOrCreate(
-            ['exam_id' => $exam->id, 'student_id' => $student->id],
-            [
+        $attempt = ExamAttempt::where(['exam_id' => $exam->id, 'student_id' => $student->id])->first();
+        if (! $attempt) {
+            // each student gets their own random subset/order when the exam asks for it
+            $all = $exam->questions()->get();
+            $picked = $all;
+            if ($exam->questions_per_attempt && $exam->questions_per_attempt < $all->count()) {
+                $picked = $all->random($exam->questions_per_attempt);
+            }
+            if ($exam->shuffle_questions) {
+                $picked = $picked->shuffle();
+            }
+            $attempt = ExamAttempt::create([
+                'exam_id' => $exam->id,
+                'student_id' => $student->id,
                 'started_at' => now(),
                 'status' => 'in_progress',
-                'total_marks' => $exam->totalMarks(),
-            ],
-        );
+                'question_ids' => $picked->pluck('id')->values()->all(),
+                'total_marks' => (float) $picked->sum('marks'),
+            ]);
+        }
 
         if ($attempt->status === 'submitted') {
             return $this->fail('لقد أديت هذا الامتحان بالفعل', 409);
@@ -116,7 +129,8 @@ class ExamController extends ApiController
             'answer' => ['nullable', 'string', 'max:5000'],
         ]);
 
-        $question = ExamQuestion::where('exam_id', $attempt->exam_id)->findOrFail($data['question_id']);
+        $question = $this->attemptQuestions($attempt)->firstWhere('id', $data['question_id']);
+        abort_if(! $question, 404);
 
         $answer = ExamAnswer::updateOrCreate(
             ['attempt_id' => $attempt->id, 'question_id' => $question->id],
@@ -148,7 +162,7 @@ class ExamController extends ApiController
         ]);
 
         DB::transaction(function () use ($attempt, $data) {
-            $questions = $attempt->exam->questions()->get()->keyBy('id');
+            $questions = $this->attemptQuestions($attempt)->keyBy('id');
 
             // persist any answers sent with the submit request
             foreach ($data['answers'] ?? [] as $row) {
@@ -165,11 +179,20 @@ class ExamController extends ApiController
             $existing = $attempt->answers()->get()->keyBy('question_id');
             $score = 0.0;
             $total = 0.0;
+            $hasEssay = false;
 
             foreach ($questions as $question) {
                 $total += (float) $question->marks;
                 $answer = $existing->get($question->id);
                 $value = $answer?->answer;
+                if ($question->type === 'essay') {
+                    $hasEssay = true;
+                    ExamAnswer::updateOrCreate(
+                        ['attempt_id' => $attempt->id, 'question_id' => $question->id],
+                        ['answer' => $value, 'is_correct' => null, 'marks_awarded' => 0, 'graded_at' => null],
+                    );
+                    continue;
+                }
                 $correct = $question->isCorrect($value);
 
                 ExamAnswer::updateOrCreate(
@@ -191,7 +214,11 @@ class ExamController extends ApiController
                 'status' => 'submitted',
                 'score' => $score,
                 'total_marks' => $total,
+                'pending_grading' => $hasEssay,
             ]);
+            if ($hasEssay) {
+                \App\Support\Notifier::send($attempt->exam->teacher, 'essay', 'إجابات مقالية محتاجة تصحيح', $attempt->student->name.' - '.$attempt->exam->title, '/teacher/exams/'.$attempt->exam_id, false);
+            }
         });
 
         return $this->ok($this->resultPayload($attempt->fresh()), 'تم تسليم الامتحان وتصحيحه تلقائياً');
@@ -210,13 +237,23 @@ class ExamController extends ApiController
         return $this->ok($this->resultPayload($attempt));
     }
 
+    /** The questions this attempt covers, in the attempt's own order. */
+    private function attemptQuestions(ExamAttempt $attempt)
+    {
+        $all = $attempt->exam->questions()->get();
+        $ids = $attempt->question_ids;
+        if (! $ids) {
+            return $all;
+        }
+        $byId = $all->keyBy('id');
+
+        return collect($ids)->map(fn ($id) => $byId->get($id))->filter()->values();
+    }
+
     private function attemptPayload(ExamAttempt $attempt): array
     {
         $exam = $attempt->exam;
-        $questions = $exam->questions;
-        if ($exam->shuffle_questions) {
-            $questions = $questions->shuffle();
-        }
+        $questions = $this->attemptQuestions($attempt);
 
         $saved = $attempt->answers()->get()->keyBy('question_id');
         $deadline = $attempt->deadline();
@@ -229,13 +266,13 @@ class ExamController extends ApiController
                 'title' => $exam->title,
                 'description' => $exam->description,
                 'duration_minutes' => $exam->duration_minutes,
-                'total_marks' => (float) $exam->questions()->sum('marks'),
+                'total_marks' => (float) $questions->sum('marks'),
             ],
             'started_at' => $attempt->started_at?->toIso8601String(),
             'deadline' => $deadline?->toIso8601String(),
             'remaining_seconds' => $deadline ? max(0, (int) now()->diffInSeconds($deadline, false)) : null,
-            'questions' => $questions->map(function (ExamQuestion $q) use ($saved) {
-                return $q->publicShape() + ['saved_answer' => $saved->get($q->id)?->answer];
+            'questions' => $questions->map(function (ExamQuestion $q) use ($saved, $attempt, $exam) {
+                return $q->publicShapeFor($attempt->id, (bool) $exam->shuffle_options) + ['saved_answer' => $saved->get($q->id)?->answer];
             })->values(),
         ];
     }
@@ -243,7 +280,7 @@ class ExamController extends ApiController
     private function resultPayload(ExamAttempt $attempt): array
     {
         $exam = $attempt->exam;
-        $questions = $exam->questions()->get()->keyBy('id');
+        $questions = $this->attemptQuestions($attempt)->keyBy('id');
         $answers = $attempt->answers()->get()->keyBy('question_id');
         $total = (float) $questions->sum('marks');
         $score = (float) ($attempt->score ?? 0);
@@ -255,8 +292,10 @@ class ExamController extends ApiController
                 'question' => $q->question,
                 'type' => $q->type,
                 'answer' => $answers->get($q->id)?->answer,
-                'correct_answer' => $q->correct_answer,
-                'is_correct' => (bool) $answers->get($q->id)?->is_correct,
+                'correct_answer' => $q->type === 'essay' ? null : $q->correct_answer,
+                'is_correct' => $answers->get($q->id)?->is_correct,
+                'feedback' => $answers->get($q->id)?->feedback,
+                'pending' => $q->type === 'essay' && $answers->get($q->id)?->graded_at === null,
                 'marks_awarded' => (float) ($answers->get($q->id)?->marks_awarded ?? 0),
                 'marks' => (float) $q->marks,
             ])->values()
@@ -271,7 +310,8 @@ class ExamController extends ApiController
             'total_marks' => $total,
             'percent' => $percent,
             'pass_mark' => (float) $exam->pass_mark,
-            'passed' => $percent >= (float) $exam->pass_mark,
+            'pending_grading' => (bool) $attempt->pending_grading,
+            'passed' => $attempt->pending_grading ? null : $percent >= (float) $exam->pass_mark,
             'submitted_at' => $attempt->submitted_at?->toIso8601String(),
             'show_answers' => $exam->show_answers,
             'details' => $details,

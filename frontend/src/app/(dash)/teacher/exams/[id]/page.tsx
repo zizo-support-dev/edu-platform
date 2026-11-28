@@ -13,7 +13,11 @@ export default function ExamDetailPage() {
   const id = params?.id;
   const [exam, setExam] = useState<Exam | null>(null);
   const [results, setResults] = useState<ExamResultsPayload | null>(null);
-  const [tab, setTab] = useState<"questions" | "results">("questions");
+  const [tab, setTab] = useState<"questions" | "results" | "essays">("questions");
+  const [essays, setEssays] = useState<{ id: number; student: string; question: string; answer: string | null; max_marks: number; marks: number | null; feedback: string | null; graded: boolean }[] | null>(null);
+  const [gradeInputs, setGradeInputs] = useState<Record<number, { marks: string; feedback: string }>>({});
+  const [bankCount, setBankCount] = useState("5");
+  const [bankType, setBankType] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
@@ -48,9 +52,44 @@ export default function ExamDetailPage() {
     void loadExam();
   }, [loadExam]);
 
+  const loadEssays = useCallback(async () => {
+    if (!id) return;
+    try {
+      setEssays(await api(`/teacher/exams/${id}/essays`));
+    } catch (e) {
+      setError(apiMessage(e));
+    }
+  }, [id]);
+
   useEffect(() => {
     if (tab === "results") void loadResults();
-  }, [tab, loadResults]);
+    if (tab === "essays") void loadEssays();
+  }, [tab, loadResults, loadEssays]);
+
+  const gradeEssay = async (answerId: number) => {
+    const g = gradeInputs[answerId];
+    if (!g || g.marks === "") return;
+    try {
+      await api(`/teacher/answers/${answerId}/grade`, { method: "POST", body: { marks: Number(g.marks), feedback: g.feedback || null } });
+      setNotice("تم حفظ الدرجة");
+      await loadEssays();
+    } catch (e) {
+      setError(apiMessage(e));
+    }
+  };
+
+  const addFromBank = async () => {
+    setError("");
+    try {
+      const body: Record<string, unknown> = { random_count: Number(bankCount) };
+      if (bankType) body.type = bankType;
+      const res = await api<{ added: number }>(`/teacher/exams/${id}/from-bank`, { method: "POST", body });
+      setNotice(`تمت إضافة ${res.added} سؤال من بنك الأسئلة`);
+      await loadExam();
+    } catch (e) {
+      setError(apiMessage(e));
+    }
+  };
 
   const addQuestion = async () => {
     setSaving(true);
@@ -60,7 +99,7 @@ export default function ExamDetailPage() {
       const body: Record<string, unknown> = {
         type,
         question: text,
-        correct_answer: correct,
+        correct_answer: type === "essay" ? "" : correct,
         marks: Number(marks),
       };
       if (type === "mcq") body.options = cleanOptions;
@@ -129,6 +168,7 @@ export default function ExamDetailPage() {
         <div className="row" style={{ gap: 6, marginTop: 14 }}>
           <button className={"btn btn-sm " + (tab === "questions" ? "btn-primary" : "btn-ghost")} onClick={() => setTab("questions")}>الأسئلة</button>
           <button className={"btn btn-sm " + (tab === "results" ? "btn-primary" : "btn-ghost")} onClick={() => setTab("results")}>النتائج</button>
+          <button className={"btn btn-sm " + (tab === "essays" ? "btn-primary" : "btn-ghost")} onClick={() => setTab("essays")}>تصحيح المقالي</button>
         </div>
       </Card>
 
@@ -156,6 +196,8 @@ export default function ExamDetailPage() {
                               </div>
                             ))}
                           </div>
+                        ) : q.type === "essay" ? (
+                          <div className="small muted" style={{ marginTop: 6 }}>سؤال مقالي: بتصححه يدوياً</div>
                         ) : (
                           <div className="small" style={{ marginTop: 6, color: "var(--success)" }}>✓ {q.correct_answer}</div>
                         )}
@@ -182,6 +224,7 @@ export default function ExamDetailPage() {
                 <option value="mcq">اختيار من متعدد</option>
                 <option value="true_false">صح / خطأ</option>
                 <option value="short">إجابة قصيرة</option>
+                <option value="essay">مقالي (تصحيح يدوي)</option>
               </select>
             </Field>
             <Field label="نص السؤال">
@@ -237,11 +280,57 @@ export default function ExamDetailPage() {
             <Field label="درجة السؤال">
               <input className="input" type="number" min={0.5} step="0.5" value={marks} onChange={(e) => setMarks(e.target.value)} />
             </Field>
-            <button className="btn btn-primary btn-block" onClick={addQuestion} disabled={saving || !text || !correct}>
+            <button className="btn btn-primary btn-block" onClick={addQuestion} disabled={saving || !text || (type !== "essay" && !correct)}>
               {saving ? "جاري الإضافة..." : "إضافة السؤال"}
             </button>
           </Card>
+
+          <Card title="من بنك الأسئلة" sub="أضف أسئلة عشوائية من بنك أسئلة المادة">
+            <Field label="عدد الأسئلة">
+              <input className="input" type="number" min={1} value={bankCount} onChange={(e) => setBankCount(e.target.value)} />
+            </Field>
+            <Field label="النوع (اختياري)">
+              <select className="select" value={bankType} onChange={(e) => setBankType(e.target.value)}>
+                <option value="">الكل</option>
+                <option value="mcq">اختيار من متعدد</option>
+                <option value="true_false">صح / خطأ</option>
+                <option value="short">إجابة قصيرة</option>
+                <option value="essay">مقالي</option>
+              </select>
+            </Field>
+            <button className="btn btn-ghost btn-block" onClick={addFromBank}>إضافة من البنك</button>
+            <div className="small muted" style={{ marginTop: 8 }}>
+              لإدارة البنك افتح <Link href="/teacher/question-bank">بنك الأسئلة</Link>
+            </div>
+          </Card>
         </div>
+      ) : tab === "essays" ? (
+        <Card title="تصحيح الأسئلة المقالية" sub="الدرجة النهائية للطالب بتظهر بعد تصحيح كل المقالي">
+          {!essays ? (
+            <Loader />
+          ) : essays.length === 0 ? (
+            <Empty icon="✍️" title="مفيش إجابات مقالية متسلّمة" />
+          ) : (
+            <div style={{ display: "grid", gap: 12 }}>
+              {essays.map((a) => (
+                <div key={a.id} className="question">
+                  <div style={{ fontWeight: 700 }}>{a.student} {a.graded ? <Badge tone="success">مصحح</Badge> : <Badge tone="warn">محتاج تصحيح</Badge>}</div>
+                  <div className="small muted" style={{ margin: "4px 0" }}>{a.question}</div>
+                  <div style={{ whiteSpace: "pre-wrap", background: "var(--bg, #f8fafc)", padding: 10, borderRadius: 8 }}>{a.answer || "—"}</div>
+                  <div className="row" style={{ gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+                    <input className="input" style={{ width: 110 }} type="number" min={0} max={a.max_marks} step="0.5" placeholder={`من ${a.max_marks}`}
+                      value={gradeInputs[a.id]?.marks ?? (a.marks ?? "")}
+                      onChange={(e) => setGradeInputs({ ...gradeInputs, [a.id]: { marks: e.target.value, feedback: gradeInputs[a.id]?.feedback ?? a.feedback ?? "" } })} />
+                    <input className="input" style={{ flex: 1, minWidth: 160 }} placeholder="ملاحظة للطالب"
+                      value={gradeInputs[a.id]?.feedback ?? a.feedback ?? ""}
+                      onChange={(e) => setGradeInputs({ ...gradeInputs, [a.id]: { marks: gradeInputs[a.id]?.marks ?? String(a.marks ?? ""), feedback: e.target.value } })} />
+                    <button className="btn btn-primary btn-sm" onClick={() => gradeEssay(a.id)}>حفظ</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
       ) : (
         <>
           {!results ? (
@@ -279,7 +368,7 @@ export default function ExamDetailPage() {
                                 <div className="small muted" dir="ltr" style={{ textAlign: "right" }}>{r.email}</div>
                               </td>
                               <td>
-                                {r.status === "submitted" ? <Badge tone="success">سلّم</Badge> : r.status === "in_progress" ? <Badge tone="warn">جاري</Badge> : <Badge>لم يبدأ</Badge>}
+                                {r.status === "pending_grading" ? <Badge tone="warn">بانتظار تصحيح المقالي</Badge> : r.status === "submitted" ? <Badge tone="success">سلّم</Badge> : r.status === "in_progress" ? <Badge tone="warn">جاري</Badge> : <Badge>لم يبدأ</Badge>}
                               </td>
                               <td className="mono">{r.score !== null ? `${r.score} من ${r.total_marks}` : "—"}</td>
                               <td className="mono">{pct !== null ? `${pct}%` : "—"}</td>

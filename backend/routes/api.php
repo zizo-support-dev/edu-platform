@@ -20,6 +20,11 @@ use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\Admin\ParentLinkController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\Parent\ChildrenController as ParentChildrenController;
+use App\Http\Controllers\Api\TimetableController;
+use App\Http\Controllers\Api\Teacher\AttendanceController as TeacherAttendanceController;
+use App\Http\Controllers\Api\Teacher\EssayGradingController;
+use App\Http\Controllers\Api\Teacher\QuestionBankController;
+use App\Http\Controllers\Api\Student\AttendanceController as StudentAttendanceController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', fn () => response()->json(['status' => 'ok', 'time' => now()->toIso8601String()]));
@@ -43,6 +48,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/notifications', [NotificationController::class, 'index']);
     Route::post('/notifications/read-all', [NotificationController::class, 'readAll']);
     Route::post('/notifications/{notification}/read', [NotificationController::class, 'read']);
+
+    // ---------- timetable (all roles read; admin/teacher write) ----------
+    Route::get('/timetable', [TimetableController::class, 'index']);
+    Route::middleware('role:system,admin,teacher')->group(function () {
+        Route::post('/timetable', [TimetableController::class, 'store']);
+        Route::put('/timetable/{slot}', [TimetableController::class, 'update']);
+        Route::delete('/timetable/{slot}', [TimetableController::class, 'destroy']);
+    });
 
     // ---------- parent ----------
     Route::prefix('parent')->middleware('role:parent')->group(function () {
@@ -103,6 +116,17 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/questions/{question}', [TeacherExamController::class, 'updateQuestion']);
         Route::delete('/questions/{question}', [TeacherExamController::class, 'destroyQuestion']);
         Route::get('/exams/{exam}/results', [TeacherExamController::class, 'results']);
+        Route::get('/exams/{exam}/essays', [EssayGradingController::class, 'index']);
+        Route::post('/answers/{answer}/grade', [EssayGradingController::class, 'grade']);
+        Route::post('/exams/{exam}/from-bank', [QuestionBankController::class, 'addToExam']);
+
+        Route::get('/question-bank', [QuestionBankController::class, 'index']);
+        Route::post('/question-bank', [QuestionBankController::class, 'store']);
+        Route::put('/question-bank/{question}', [QuestionBankController::class, 'update']);
+        Route::delete('/question-bank/{question}', [QuestionBankController::class, 'destroy']);
+
+        Route::get('/attendance', [TeacherAttendanceController::class, 'roster']);
+        Route::post('/attendance', [TeacherAttendanceController::class, 'save']);
 
         Route::get('/live-sessions', [TeacherLiveSessionController::class, 'index']);
         Route::post('/live-sessions', [TeacherLiveSessionController::class, 'store']);
@@ -125,6 +149,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/attempts/{attempt}/result', [StudentExamController::class, 'result']);
 
         Route::get('/grades', [StudentGradeController::class, 'index']);
+        Route::get('/attendance', [StudentAttendanceController::class, 'index']);
         Route::get('/live-sessions', [StudentLiveSessionController::class, 'index']);
     });
 });

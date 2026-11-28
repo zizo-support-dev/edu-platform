@@ -22,7 +22,7 @@ class ExamQuestion extends Model
     /** Compare a student answer with the stored correct answer. */
     public function isCorrect(?string $answer): bool
     {
-        if ($answer === null) {
+        if ($this->type === 'essay' || $answer === null) {
             return false;
         }
         $normalize = static function (?string $value): string {
@@ -46,13 +46,26 @@ class ExamQuestion extends Model
         return $normalize($this->correct_answer) === $normalize($answer);
     }
 
+    /** Deterministic per-attempt option order so a reload keeps the same layout. */
+    public function publicShapeFor(int $attemptId, bool $shuffleOptions): array
+    {
+        $shape = $this->publicShape();
+        if ($shuffleOptions && $this->type === 'mcq') {
+            $opts = $shape['options'];
+            usort($opts, fn ($a, $b) => crc32($attemptId.'|'.$this->id.'|'.$a) <=> crc32($attemptId.'|'.$this->id.'|'.$b));
+            $shape['options'] = array_values($opts);
+        }
+
+        return $shape;
+    }
+
     public function publicShape(): array
     {
         return [
             'id' => $this->id,
             'type' => $this->type,
             'question' => $this->question,
-            'options' => $this->type === 'true_false' ? ['صح', 'خطأ'] : ($this->options ?? []),
+            'options' => $this->type === 'true_false' ? ['صح', 'خطأ'] : ($this->type === 'essay' ? [] : ($this->options ?? [])),
             'marks' => (float) $this->marks,
             'sort_order' => $this->sort_order,
         ];

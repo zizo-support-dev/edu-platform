@@ -5,11 +5,13 @@ import { api, apiMessage } from "@/lib/api";
 import type { GradeBookRow } from "@/lib/types";
 import { Alert, Badge, Card, Empty, Loader, Progress } from "@/components/ui";
 import { fmtDateTime } from "@/lib/format";
+import { AttendanceView, type AttendanceData } from "@/components/AttendanceView";
 
 type Overview = {
   student: { id: number; name: string; email: string };
   grades: GradeBookRow[];
   assignments: { id: number; title: string; subject: string | null; icon: string | null; due_at: string | null; max_score: number; status: string; score: number | null; feedback: string | null }[];
+  attendance?: AttendanceData;
   exams: { id: number; title: string; subject: string | null; icon: string | null; starts_at: string | null; status: string; score: number | null; total_marks: number; passed: boolean | null }[];
 };
 
@@ -41,6 +43,8 @@ export default function ChildPage({ params }: { params: Promise<{ id: string }> 
           </div>
         )}
       </Card>
+
+      {data.attendance ? <AttendanceView data={data.attendance} /> : null}
 
       <Card title="الواجبات">
         {data.assignments.length === 0 ? <Empty title="مفيش واجبات" /> : (

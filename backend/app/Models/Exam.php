@@ -11,13 +11,13 @@ class Exam extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['subject_id', 'teacher_id', 'title', 'description', 'starts_at', 'ends_at', 'duration_minutes', 'pass_mark', 'shuffle_questions', 'show_answers', 'is_published'];
+    protected $fillable = ['subject_id', 'teacher_id', 'title', 'description', 'starts_at', 'ends_at', 'duration_minutes', 'pass_mark', 'shuffle_questions', 'show_answers', 'is_published', 'questions_per_attempt', 'shuffle_options'];
 
     protected function casts(): array
     {
         return [
             'starts_at' => 'datetime', 'ends_at' => 'datetime',
-            'shuffle_questions' => 'boolean', 'show_answers' => 'boolean', 'is_published' => 'boolean',
+            'shuffle_questions' => 'boolean', 'shuffle_options' => 'boolean', 'show_answers' => 'boolean', 'is_published' => 'boolean',
             'pass_mark' => 'decimal:2',
         ];
     }

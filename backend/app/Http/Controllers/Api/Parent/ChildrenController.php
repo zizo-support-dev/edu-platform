@@ -62,6 +62,7 @@ class ChildrenController extends ApiController
         return $this->ok([
             'student' => ['id' => $student->id, 'name' => $student->name, 'email' => $student->email],
             'grades' => GradeBook::build($student),
+            'attendance' => \App\Http\Controllers\Api\Student\AttendanceController::forStudent($student),
             'assignments' => $assignments->map(function (Assignment $a) use ($subs) {
                 $s = $subs->get($a->id);
 

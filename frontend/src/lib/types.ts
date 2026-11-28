@@ -79,7 +79,7 @@ export interface SubmissionRow {
   status: "missing" | "pending" | "graded";
 }
 
-export type QuestionType = "mcq" | "true_false" | "short";
+export type QuestionType = "mcq" | "true_false" | "short" | "essay";
 
 export interface Question {
   id: number;
@@ -106,6 +106,8 @@ export interface Exam {
   duration_minutes: number;
   pass_mark: number;
   shuffle_questions?: boolean;
+  shuffle_options?: boolean;
+  questions_per_attempt?: number | null;
   show_answers?: boolean;
   is_published?: boolean;
   questions_count?: number;
@@ -179,7 +181,8 @@ export interface ExamResult {
   total_marks: number;
   percent: number;
   pass_mark: number;
-  passed: boolean;
+  passed: boolean | null;
+  pending_grading?: boolean;
   submitted_at: string | null;
   show_answers: boolean;
   details:
@@ -188,8 +191,10 @@ export interface ExamResult {
         question: string;
         type: QuestionType;
         answer: string | null;
-        correct_answer: string;
-        is_correct: boolean;
+        correct_answer: string | null;
+        is_correct: boolean | null;
+        feedback?: string | null;
+        pending?: boolean;
         marks_awarded: number;
         marks: number;
       }[]

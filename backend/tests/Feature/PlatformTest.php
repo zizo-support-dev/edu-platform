@@ -277,4 +277,107 @@ class PlatformTest extends TestCase
         $this->postJson('/v1/auth/verify-email', ['token' => $plain])->assertOk();
         $this->assertNotNull($user->fresh()->email_verified_at);
     }
+
+    public function test_question_bank_random_exam_and_essay_grading(): void
+    {
+        $teacher = $this->actingAsEmail('teacher1@edu.test');
+        $subject = $teacher->taughtSubjects()->first();
+
+        foreach (range(1, 6) as $i) {
+            $this->postJson('/v1/teacher/question-bank', [
+                'subject_id' => $subject->id, 'type' => 'mcq', 'question' => "سؤال {$i}",
+                'options' => ['أ', 'ب', 'ج'], 'correct_answer' => 'أ', 'marks' => 1, 'difficulty' => 'easy',
+            ])->assertCreated();
+        }
+        $this->postJson('/v1/teacher/question-bank', [
+            'subject_id' => $subject->id, 'type' => 'essay', 'question' => 'اشرح', 'marks' => 4,
+        ])->assertCreated();
+
+        $examId = $this->postJson('/v1/teacher/exams', [
+            'subject_id' => $subject->id, 'title' => 'امتحان عشوائي', 'is_published' => true,
+            'questions_per_attempt' => 3, 'shuffle_options' => true, 'duration_minutes' => 30,
+        ])->assertCreated()->json('data.id');
+
+        $this->postJson("/v1/teacher/exams/{$examId}/from-bank", ['random_count' => 4, 'type' => 'mcq'])->assertOk()->assertJsonPath('data.added', 4);
+        $this->postJson("/v1/teacher/exams/{$examId}/from-bank", ['type' => 'essay'])->assertOk()->assertJsonPath('data.added', 1);
+
+        // student gets a random subset of 3 questions and a score only after the essay is graded
+        $student = $this->actingAsEmail('student1@edu.test');
+        $start = $this->postJson("/v1/student/exams/{$examId}/start")->assertOk();
+        $this->assertCount(3, $start->json('data.questions'));
+        $attemptId = $start->json('data.attempt_id');
+
+        $questions = $start->json('data.questions');
+        $answers = array_map(fn ($q) => ['question_id' => $q['id'], 'answer' => $q['type'] === 'essay' ? 'إجابة مقالية' : 'أ'], $questions);
+        $res = $this->postJson("/v1/student/attempts/{$attemptId}/submit", ['answers' => $answers])->assertOk();
+
+        $hasEssay = collect($questions)->contains(fn ($q) => $q['type'] === 'essay');
+        $this->assertSame($hasEssay, (bool) $res->json('data.pending_grading'));
+
+        if ($hasEssay) {
+            $teacher = $this->actingAsEmail('teacher1@edu.test');
+            $essays = $this->getJson("/v1/teacher/exams/{$examId}/essays")->assertOk();
+            $this->assertCount(1, $essays->json('data'));
+            $this->postJson('/v1/teacher/answers/'.$essays->json('data.0.id').'/grade', ['marks' => 3, 'feedback' => 'جيد'])->assertOk()
+                ->assertJsonPath('data.pending_grading', false);
+            $this->postJson('/v1/teacher/answers/'.$essays->json('data.0.id').'/grade', ['marks' => 9])->assertStatus(422);
+            $this->assertDatabaseHas('app_notifications', ['user_id' => $student->id, 'type' => 'grade']);
+        }
+    }
+
+    public function test_timetable_and_attendance(): void
+    {
+        $teacher = $this->actingAsEmail('teacher1@edu.test');
+        $subject = $teacher->taughtSubjects()->first();
+        $other = \App\Models\Subject::whereDoesntHave('teachers', fn ($q) => $q->where('users.id', $teacher->id))->first();
+
+        $this->postJson('/v1/timetable', ['subject_id' => $subject->id, 'day_of_week' => 1, 'starts_at' => '09:00', 'ends_at' => '09:45', 'room' => '101'])->assertCreated();
+        $this->postJson('/v1/timetable', ['subject_id' => $other->id, 'day_of_week' => 1, 'starts_at' => '09:00', 'ends_at' => '09:45'])->assertStatus(403);
+        $this->postJson('/v1/timetable', ['subject_id' => $subject->id, 'day_of_week' => 1, 'starts_at' => '10:00', 'ends_at' => '09:00'])->assertStatus(422);
+
+        $student = $this->user('student1@edu.test');
+        $parent = User::create(['name' => 'ولي', 'email' => 'p2@edu.test', 'password' => 'Passw0rd!', 'role' => Role::Parent, 'is_active' => true]);
+        $parent->children()->sync([$student->id]);
+
+        $roster = $this->getJson('/v1/teacher/attendance?subject_id='.$subject->id.'&date=2026-11-29')->assertOk();
+        $this->assertGreaterThan(0, count($roster->json('data.rows')));
+
+        $this->postJson('/v1/teacher/attendance', [
+            'subject_id' => $subject->id, 'date' => '2026-11-29',
+            'records' => [['student_id' => $student->id, 'status' => 'absent'], ['student_id' => $this->user('student2@edu.test')->id, 'status' => 'present']],
+        ])->assertOk()->assertJsonPath('data.saved', 2);
+        $this->assertDatabaseHas('app_notifications', ['user_id' => $parent->id, 'type' => 'attendance']);
+
+        Sanctum::actingAs($student);
+        $this->getJson('/v1/student/attendance')->assertOk()->assertJsonPath('data.overall.absent', 1);
+        $this->getJson('/v1/timetable')->assertOk()->assertJsonCount(1, 'data');
+
+        Sanctum::actingAs($parent);
+        $this->getJson('/v1/parent/children/'.$student->id)->assertOk()->assertJsonPath('data.attendance.overall.absent', 1);
+        $this->postJson('/v1/teacher/attendance', [])->assertStatus(403);
+    }
+
+    public function test_essay_exam_pending_until_graded(): void
+    {
+        $teacher = $this->actingAsEmail('teacher1@edu.test');
+        $subject = $teacher->taughtSubjects()->first();
+        $examId = $this->postJson('/v1/teacher/exams', ['subject_id' => $subject->id, 'title' => 'مقالي', 'is_published' => true])->json('data.id');
+        $this->postJson("/v1/teacher/exams/{$examId}/questions", ['type' => 'essay', 'question' => 'اشرح', 'marks' => 4])->assertCreated();
+        $this->postJson("/v1/teacher/exams/{$examId}/questions", ['type' => 'true_false', 'question' => 'صح؟', 'correct_answer' => 'صح', 'marks' => 1])->assertCreated();
+
+        $student = $this->actingAsEmail('student1@edu.test');
+        $start = $this->postJson("/v1/student/exams/{$examId}/start")->assertOk();
+        $aid = $start->json('data.attempt_id');
+        $answers = array_map(fn ($q) => ['question_id' => $q['id'], 'answer' => $q['type'] === 'essay' ? 'نص' : 'صح'], $start->json('data.questions'));
+        $this->postJson("/v1/student/attempts/{$aid}/submit", ['answers' => $answers])->assertOk()
+            ->assertJsonPath('data.pending_grading', true)->assertJsonPath('data.passed', null)->assertJsonPath('data.score', 1);
+        $this->assertSame([], collect($this->getJson('/v1/student/grades')->json('data'))->flatMap(fn ($r) => $r['items'])->where('title', 'مقالي')->all());
+
+        $this->actingAsEmail('teacher1@edu.test');
+        $r = $this->getJson("/v1/teacher/exams/{$examId}/essays"); $essay = $r->json('data.0');
+        $this->postJson('/v1/teacher/answers/'.$essay['id'].'/grade', ['marks' => 4])->assertOk()->assertJsonPath('data.attempt_score', 5);
+
+        Sanctum::actingAs($student);
+        $this->getJson("/v1/student/attempts/{$aid}/result")->assertOk()->assertJsonPath('data.pending_grading', false)->assertJsonPath('data.passed', true);
+    }
 }

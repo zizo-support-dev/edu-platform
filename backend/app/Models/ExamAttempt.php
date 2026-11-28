@@ -11,11 +11,11 @@ class ExamAttempt extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['exam_id', 'student_id', 'started_at', 'submitted_at', 'score', 'total_marks', 'status'];
+    protected $fillable = ['exam_id', 'student_id', 'started_at', 'submitted_at', 'score', 'total_marks', 'status', 'question_ids', 'pending_grading'];
 
     protected function casts(): array
     {
-        return ['started_at' => 'datetime', 'submitted_at' => 'datetime', 'score' => 'decimal:2', 'total_marks' => 'decimal:2'];
+        return ['started_at' => 'datetime', 'submitted_at' => 'datetime', 'score' => 'decimal:2', 'total_marks' => 'decimal:2', 'question_ids' => 'array', 'pending_grading' => 'boolean'];
     }
 
     public function exam(): BelongsTo { return $this->belongsTo(Exam::class); }

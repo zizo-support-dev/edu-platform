@@ -42,6 +42,8 @@ class ExamController extends ApiController
             'shuffle_questions' => ['sometimes', 'boolean'],
             'show_answers' => ['sometimes', 'boolean'],
             'is_published' => ['sometimes', 'boolean'],
+            'questions_per_attempt' => ['nullable', 'integer', 'min:1', 'max:500'],
+            'shuffle_options' => ['sometimes', 'boolean'],
         ]);
 
         if (! $this->ownsSubject($teacher, (int) $data['subject_id'])) {
@@ -83,6 +85,8 @@ class ExamController extends ApiController
             'shuffle_questions' => ['sometimes', 'boolean'],
             'show_answers' => ['sometimes', 'boolean'],
             'is_published' => ['sometimes', 'boolean'],
+            'questions_per_attempt' => ['nullable', 'integer', 'min:1', 'max:500'],
+            'shuffle_options' => ['sometimes', 'boolean'],
         ]);
 
         $exam->update($data);
@@ -155,7 +159,7 @@ class ExamController extends ApiController
                 'student' => $student->name,
                 'email' => $student->email,
                 'attempt_id' => $attempt?->id,
-                'status' => $attempt?->status ?? 'not_started',
+                'status' => $attempt ? ($attempt->pending_grading ? 'pending_grading' : $attempt->status) : 'not_started',
                 'score' => $attempt?->score !== null ? (float) $attempt->score : null,
                 'total_marks' => (float) ($attempt?->total_marks ?? $total),
                 'submitted_at' => $attempt?->submitted_at?->toIso8601String(),
@@ -184,14 +188,16 @@ class ExamController extends ApiController
     private function validateQuestion(Request $request): array
     {
         $data = $request->validate([
-            'type' => ['required', 'in:mcq,true_false,short'],
+            'type' => ['required', 'in:mcq,true_false,short,essay'],
             'question' => ['required', 'string'],
             'options' => ['nullable', 'array'],
             'options.*' => ['string'],
-            'correct_answer' => ['required', 'string'],
+            'correct_answer' => ['required_unless:type,essay', 'nullable', 'string'],
             'marks' => ['required', 'numeric', 'min:0.5', 'max:100'],
             'sort_order' => ['sometimes', 'integer', 'min:0'],
         ]);
+
+        $data['correct_answer'] = $data['correct_answer'] ?? '';
 
         if ($data['type'] === 'mcq' && count($data['options'] ?? []) < 2) {
             abort(response()->json(['success' => false, 'message' => 'سؤال الاختيار من متعدد يحتاج خيارين على الأقل'], 422));
@@ -229,6 +235,8 @@ class ExamController extends ApiController
             'duration_minutes' => $e->duration_minutes,
             'pass_mark' => (float) $e->pass_mark,
             'shuffle_questions' => $e->shuffle_questions,
+            'shuffle_options' => $e->shuffle_options,
+            'questions_per_attempt' => $e->questions_per_attempt,
             'show_answers' => $e->show_answers,
             'is_published' => $e->is_published,
             'questions_count' => $e->questions_count ?? $e->questions()->count(),
