@@ -33,6 +33,7 @@ class LiveSessionController extends ApiController
             'duration_minutes' => ['nullable', 'integer', 'min:5', 'max:480'],
             'platform' => ['nullable', 'string', 'max:30'],
             'meeting_url' => ['required', 'url', 'max:500'],
+            'recording_url' => ['sometimes', 'nullable', 'url', 'max:500'],
         ]);
 
         if (! $this->ownsSubject($teacher, (int) $data['subject_id'])) {
@@ -62,6 +63,7 @@ class LiveSessionController extends ApiController
             'duration_minutes' => ['sometimes', 'integer', 'min:5', 'max:480'],
             'platform' => ['sometimes', 'string', 'max:30'],
             'meeting_url' => ['sometimes', 'url', 'max:500'],
+            'recording_url' => ['sometimes', 'nullable', 'url', 'max:500'],
             'status' => ['sometimes', 'in:scheduled,live,ended,canceled'],
         ]);
 
@@ -95,6 +97,7 @@ class LiveSessionController extends ApiController
             'duration_minutes' => $s->duration_minutes,
             'platform' => $s->platform,
             'meeting_url' => $s->meeting_url,
+            'recording_url' => $s->recording_url,
             'status' => $s->status,
         ];
     }

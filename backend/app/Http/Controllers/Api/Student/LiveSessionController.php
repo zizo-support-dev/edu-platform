@@ -31,6 +31,7 @@ class LiveSessionController extends ApiController
             'duration_minutes' => $s->duration_minutes,
             'platform' => $s->platform,
             'meeting_url' => $s->meeting_url,
+            'recording_url' => $s->recording_url,
             'status' => $s->status,
         ]));
     }

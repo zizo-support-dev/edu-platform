@@ -240,3 +240,9 @@ table.table { width: 100%; border-collapse: collapse; font-size: 14px; }
   .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
   .content { padding: 16px; }
 }
+
+@media print {
+  .sidebar, .topbar, header, .no-print { display: none !important; }
+  body { background: #fff !important; }
+  .main, main, .content { margin: 0 !important; padding: 0 !important; width: 100% !important; }
+}

@@ -21,6 +21,7 @@ export default function TeacherLivePage() {
     duration_minutes: "60",
     platform: "google_meet",
     meeting_url: "",
+    recording_url: "",
   });
 
   const load = useCallback(async () => {
@@ -46,6 +47,7 @@ export default function TeacherLivePage() {
       duration_minutes: "60",
       platform: "google_meet",
       meeting_url: "",
+      recording_url: "",
     });
     setOpen(true);
   };
@@ -64,6 +66,7 @@ export default function TeacherLivePage() {
           duration_minutes: Number(form.duration_minutes),
           platform: form.platform,
           meeting_url: form.meeting_url,
+          recording_url: form.recording_url || null,
         },
       });
       setNotice("تم جدولة الحصة");
@@ -174,6 +177,8 @@ export default function TeacherLivePage() {
         </Field>
         <Field label="لينك الحصة" hint="Google Meet أو Zoom">
           <input className="input" dir="ltr" placeholder="https://meet.google.com/..." value={form.meeting_url} onChange={(e) => setForm({ ...form, meeting_url: e.target.value })} />
+          <label className="label" style={{ marginTop: 8 }}>رابط التسجيل (اختياري)</label>
+          <input className="input" dir="ltr" placeholder="https://..." value={form.recording_url} onChange={(e) => setForm({ ...form, recording_url: e.target.value })} />
         </Field>
         <div className="grid grid-2">
           <Field label="الموعد">

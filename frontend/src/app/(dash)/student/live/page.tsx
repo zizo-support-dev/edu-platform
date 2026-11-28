@@ -37,7 +37,10 @@ export default function StudentLivePage() {
           </div>
           {s.description ? <div className="small" style={{ marginTop: 4 }}>{s.description}</div> : null}
         </div>
-        <a className="btn btn-primary btn-sm" href={s.meeting_url} target="_blank" rel="noreferrer">دخول الحصة</a>
+        <div className="row" style={{ gap: 8 }}>
+          {s.recording_url ? <a className="btn btn-ghost btn-sm" href={s.recording_url} target="_blank" rel="noreferrer">🎞️ التسجيل</a> : null}
+          <a className="btn btn-primary btn-sm" href={s.meeting_url} target="_blank" rel="noreferrer">دخول الحصة</a>
+        </div>
       </div>
     </div>
   );

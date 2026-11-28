@@ -137,6 +137,7 @@ export interface LiveSession {
   duration_minutes: number;
   platform?: string;
   meeting_url: string;
+  recording_url?: string | null;
   status: string;
 }
 

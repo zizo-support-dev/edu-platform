@@ -15,6 +15,7 @@ const NAV: Record<string, NavItem[]> = {
     { href: "/admin", label: "لوحة التحكم", icon: "📊" },
     { href: "/admin/users", label: "المستخدمون", icon: "👥" },
     { href: "/admin/subjects", label: "المواد", icon: "📚" },
+    { href: "/admin/settings", label: "إعدادات المدرسة", icon: "🏫" },
     { href: "/timetable", label: "الجدول", icon: "🗓️" },
     { href: "/notifications", label: "الإشعارات", icon: "🔔" },
     { href: "/announcements", label: "الإعلانات", icon: "📢" },
@@ -44,6 +45,7 @@ const NAV: Record<string, NavItem[]> = {
     { href: "/student/assignments", label: "واجباتي", icon: "📝" },
     { href: "/student/exams", label: "الامتحانات", icon: "🧪" },
     { href: "/student/grades", label: "درجاتي", icon: "🏆" },
+    { href: "/student/transcript", label: "كشف الدرجات والشهادة", icon: "🖨️" },
     { href: "/student/attendance", label: "حضوري", icon: "✅" },
     { href: "/timetable", label: "الجدول", icon: "🗓️" },
     { href: "/student/live", label: "الحصص المباشرة", icon: "🎥" },
@@ -55,6 +57,13 @@ const NAV: Record<string, NavItem[]> = {
 
 export function Shell({ children }: { children: ReactNode }) {
   const { user, loading, logout } = useAuth();
+  const [brand, setBrand] = useState<{ school_name: string; school_tagline: string; logo_url: string; primary_color: string }>({ school_name: "منصة التعليم", school_tagline: "Edu Platform", logo_url: "", primary_color: "" });
+  useEffect(() => {
+    api<typeof brand>("/settings").then((b) => {
+      setBrand(b);
+      if (b.primary_color) document.documentElement.style.setProperty("--primary", b.primary_color);
+    }).catch(() => {});
+  }, []);
   const router = useRouter();
   const pathname = usePathname();
 
@@ -94,10 +103,10 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className="shell">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-logo">🎓</div>
+          <div className="brand-logo">{brand.logo_url ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={brand.logo_url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "inherit" }} /> : "🎓"}</div>
           <div>
-            <div className="brand-name">منصة التعليم</div>
-            <div className="brand-sub">Edu Platform</div>
+            <div className="brand-name">{brand.school_name}</div>
+            <div className="brand-sub">{brand.school_tagline}</div>
           </div>
         </div>
 

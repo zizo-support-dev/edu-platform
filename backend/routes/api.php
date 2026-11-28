@@ -27,6 +27,7 @@ use App\Http\Controllers\Api\Teacher\QuestionBankController;
 use App\Http\Controllers\Api\Student\AttendanceController as StudentAttendanceController;
 use Illuminate\Support\Facades\Route;
 
+Route::get('/settings', [\App\Http\Controllers\Api\SettingsController::class, 'show']);
 Route::get('/health', fn () => response()->json(['status' => 'ok', 'time' => now()->toIso8601String()]));
 
 // Maintenance for hosts without a shell: disabled unless SETUP_TOKEN is set.
@@ -50,6 +51,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/notifications/{notification}/read', [NotificationController::class, 'read']);
 
     // ---------- timetable (all roles read; admin/teacher write) ----------
+    Route::get('/payments/plans', [\App\Http\Controllers\Api\PaymentController::class, 'plans']);
+    Route::post('/payments/checkout', [\App\Http\Controllers\Api\PaymentController::class, 'checkout']);
     Route::get('/timetable', [TimetableController::class, 'index']);
     Route::middleware('role:system,admin,teacher')->group(function () {
         Route::post('/timetable', [TimetableController::class, 'store']);
@@ -77,6 +80,8 @@ Route::middleware('auth:sanctum')->group(function () {
     // ---------- admin / system ----------
     Route::prefix('admin')->middleware('role:system,admin')->group(function () {
         Route::get('/dashboard', [AdminDashboardController::class, 'index']);
+        Route::put('/settings', [\App\Http\Controllers\Api\SettingsController::class, 'update']);
+        Route::get('/backup', [\App\Http\Controllers\Api\SettingsController::class, 'backup']);
 
         Route::get('/users', [AdminUserController::class, 'index']);
         Route::post('/users', [AdminUserController::class, 'store']);

@@ -10,7 +10,7 @@ class LiveSession extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['subject_id', 'teacher_id', 'title', 'description', 'starts_at', 'duration_minutes', 'platform', 'meeting_url', 'status'];
+    protected $fillable = ['subject_id', 'teacher_id', 'title', 'description', 'starts_at', 'duration_minutes', 'platform', 'meeting_url', 'recording_url', 'status'];
 
     protected function casts(): array
     {
