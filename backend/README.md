@@ -57,3 +57,20 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+## Vercel (serverless) deploy
+
+The `backend` folder also deploys to Vercel as a PHP serverless function:
+
+- `vercel.json` maps every request to `api/index.php` (runtime `vercel-php`).
+- API routes are served under `/v1` (see `apiPrefix` in `bootstrap/app.php`), because Vercel reserves `/api`.
+- `config/cors.php` allows all origins for the demo.
+- The seeded SQLite database at `database/database.sqlite` is copied to `/tmp` on cold start; `/tmp` is the only writable path, so data resets when the instance restarts.
+
+```bash
+vercel link --project edu-platform-api
+vercel deploy --prod \
+  -e APP_ENV=production -e APP_DEBUG=false -e APP_KEY="base64:..." \
+  -e DB_CONNECTION=sqlite -e DB_DATABASE=/tmp/database.sqlite \
+  -e SESSION_DRIVER=cookie -e CACHE_STORE=array -e LOG_CHANNEL=errorlog
+```
